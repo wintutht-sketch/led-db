@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LED Calculator — Adapted Web App (V2)</title>
+<style>
+  /* ===== THEME (light) ===== */
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --text:#111827; --muted:#6b7280; --border:#e5e7eb;
+    --pri:#0ea5e9; /* cyan/blue for action */
+    --sec:#10b981; /* green secondary */
+    --accent:#8b5cf6; /* violet for emphasis */
+    --danger:#ef4444; --warn-bg:#FEF3C7; --warn-border:#FDE68A; --warn-text:#92400E;
+  }
+  *{ box-sizing:border-box }
+  html,body{ height:100% }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system,'Segoe UI',Roboto,'Noto Sans Thai',sans-serif; }
+
+  /* ===== HEADER ===== */
+  header{ position:sticky; top:0; z-index:20; background:#ffffff; border-bottom:1px solid var(--border); padding:16px; }
+  header h1{ margin:0; font-size:18px; font-weight:700; color:#0f172a; }
+  header .muted{ margin-top:4px; color:var(--muted); font-size:12px; }
+
+  /* ===== LAYOUT GRID ===== */
+  .container{ max-width:1200px; margin:0 auto; padding:16px; }
+  .grid{ display:grid; grid-template-columns:340px 1fr; gap:16px; }
+  @media (max-width: 1024px){ .grid{ grid-template-columns:1fr; } }
+
+  /* ===== CARDS ===== */
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; box-shadow:0 6px 18px rgba(15,23,42,.06); }
+
+  /* ===== FORMS (LEFT SIDEBAR) ===== */
+  label{ display:block; font-size:12px; color:var(--muted); margin:0 0 6px 0; }
+  input,select,button,textarea{ width:100%; padding:10px 12px; font-size:14px; border:1px solid var(--border); border-radius:10px; background:#fff; color:var(--text); }
+  input:focus,select:focus,textarea:focus{ outline:none; border-color:#bfdbfe; box-shadow:0 0 0 3px rgba(59,130,246,.2); }
+
+  .row{ display:grid; grid-template-columns:1fr; gap:12px; }
+  .row-2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .row-3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+
+  /* left panel buttons -> grid like screenshot */
+  .btns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  @media (max-width:480px){ .btns{ grid-template-columns:1fr; } }
+  .btn{ background:var(--pri); color:#fff; border:none; border-radius:10px; padding:10px 14px; cursor:pointer; font-weight:700; }
+  .btn.sec{ background:var(--sec); }
+  .btn.ghost{ background:#fff; color:#111827; border:1px solid var(--border); }
+  .btn:disabled{ opacity:.6; cursor:not-allowed; }
+
+  /* warning box (yellow) */
+  .warn{ color:var(--warn-text); background:var(--warn-bg); border:1px solid var(--warn-border); padding:12px; border-radius:10px; }
+
+  /* small badges/pills reused */
+  .badge{ display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:#f1f5f9; border:1px solid var(--border); font-size:12px; }
+  .pill{ padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid var(--border); background:#f8fafc; }
+  .muted{ color:var(--muted); font-size:12px; }
+  .right{ text-align:right; }
+
+  /* ===== PREVIEW (RIGHT TOP) ===== */
+  #previewWrap{ border:1px dashed var(--border); border-radius:12px; padding:8px; background:#f8fafc; min-height:240px; display:flex; align-items:center; justify-content:center; }
+  #preview{ display:block; width:100%; height:auto; border-radius:8px; }
+
+  /* ===== SUMMARY (RIGHT BOTTOM) ===== */
+  .card .kv{ display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#ffffff; }
+  .card + .kv, .kv + .kv{ margin-top:8px; }
+  .summary-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width: 640px){ .summary-grid{ grid-template-columns:1fr; } }
+
+  /* ===== TYPO ===== */
+  pre{ white-space:pre-wrap; word-break:break-word; }
+
+  /* ===== OVERRIDE any dark remnants ===== */
+  body, input, select, textarea, .btn.ghost{ background-color:#fff; }
+  #previewWrap{ background:#f8fafc; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LED Calculator — Adapted Web App (V2)</h1>
+  <div class="muted">เวอร์ชันนี้ทำตามข้อกำหนด: คืนข้อมูล Module/Spec ครบ, ป้อนขนาดจอ (เมตร) → คำนวณแผ่นอัตโนมัติ, Site Type ดึงจากสเปค, คิดราคาแบบ “บล็อก 1 ตร.ม. + ส่วนเกินคิดเป็นแผ่น” เทียบ VBA</div>
+</header>
+
+<div class="container">
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <label>Module/Spec (ครบตามชีต)
+          <select id="moduleSel"></select>
+        </label>
+        <label>Brand / Display
+          <select id="brandSel">
+            <option value="super_led_display">SUPER_LED_DISPLAY</option>
+            <option value="highlight_led">Highlight_LED</option>
+            <option value="boss_led">Boss_Led</option>
+          </select>
+        </label>
+        <div>
+          <label>Site</label>
+          <div id="siteBadge" class="badge">—</div>
+        </div>
+        <div>
+          <label>Pitch (mm)</label>
+          <div id="pitchBadge" class="pill">—</div>
+        </div>
+      </div>
+
+      <div class="row-2" style="margin-top:8px;">
+        <label>ต้องการขนาดกว้าง (เมตร)
+          <input type="number" id="wantWm" value="3.2" min="0.01" step="0.01"/>
+        </label>
+        <label>ต้องการขนาดสูง (เมตร)
+          <input type="number" id="wantHm" value="2.0" min="0.01" step="0.01"/>
+        </label>
+        <label>จำนวนแนวนอน (bn) — คำนวณอัตโนมัติ
+          <input type="number" id="bn" value="0" min="1"/>
+        </label>
+        <label>จำนวนแนวตั้ง (hn) — คำนวณอัตโนมัติ
+          <input type="number" id="hn" value="0" min="1"/>
+        </label>
+      </div>
+
+      <div class="row-3" style="margin-top:8px;">
+        <label>Preview Scale (px/cm)
+          <input type="number" id="previewScale" value="4" min="1" />
+        </label>
+        <label>Export Scale (px/cm)
+          <input type="number" id="exportScale" value="8" min="1" />
+        </label>
+        <label>Extra Units (สำรอง/อะไหล่)
+          <input type="number" id="extraUnits" value="0" min="0" />
+        </label>
+        <div>
+          <label>ชนิดหน่วยของรุ่นนี้</label>
+          <div id="unitKindBadge" class="pill">—</div>
+        </div>
+      </div>
+
+      <div id="incompleteBox" class="warn" style="display:none; margin-top:8px;">
+        รุ่นที่เลือกไม่มีข้อมูลขนาด/ความละเอียดครบ กรุณากรอกด้านล่างเพื่อใช้งาน
+      </div>
+
+      <div id="manualBox" class="row-2" style="margin-top:8px; display:none;">
+        <label>ขนาดต่อ 1 หน่วย (W cm)<input type="number" id="manualWcm" placeholder="เช่น 32"/></label>
+        <label>ขนาดต่อ 1 หน่วย (H cm)<input type="number" id="manualHcm" placeholder="เช่น 16"/></label>
+        <label>ความละเอียดต่อ 1 หน่วย (px W)<input type="number" id="manualPxW" placeholder="เช่น 128"/></label>
+        <label>ความละเอียดต่อ 1 หน่วย (px H)<input type="number" id="manualPxH" placeholder="เช่น 64"/></label>
+      </div>
+
+      <div class="btns">
+        <button class="btn" id="btnAutosnap">คำนวณ bn/hn อัตโนมัติ</button>
+        <button class="btn" id="btnRender" disabled>Render</button>
+        <button class="btn sec" id="btnDownload" disabled>ดาวน์โหลด PNG</button>
+        <button class="btn" id="btnCalc" disabled>คำนวณราคา</button>
+        <button class="btn ghost" id="btnSaveQuote" disabled>บันทึก Quotation</button>
+        <button class="btn sec" id="btnExportCSV">ส่งออก CSV</button>
+        <span id="meta" class="muted" style="grid-column:1/-1"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="previewWrap"><canvas id="preview"></canvas></div>
+      <div class="kv" style="margin-top:10px;">
+        <div class="muted">ขนาดจริงหลัง snap</div>
+        <div id="realSize" class="right">—</div>
+      </div>
+      <div class="kv">
+        <div class="muted">จำนวนแผ่นทั้งหมด</div>
+        <div id="shapeMeta" class="right">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <strong>สรุปการคำนวณ</strong>
+    <pre id="quoteText"></pre>
+  </div>
+</div>
+
+<!-- ===== RAW JSON (เดิมของคุณ) ===== -->
+<script id="excel-raw" type="application/json">{
+  "spectModules": [
+    {"code":"P1.25_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":160,"pixel_h":120,"pitch_mm":1.25},
+    {"code":"P1.86_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":172,"pixel_h":86,"pitch_mm":1.86},
+    {"code":"P1.86_INDOOR_CABINET_AR_PRO_SERIES_SIZE_320x480มม.","unit":"Cabinet","width_cm":32,"height_cm":48,"pixel_w":172,"pixel_h":256,"pitch_mm":1.86},
+    {"code":"P2_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":160,"pixel_h":80,"pitch_mm":2},
+    {"code":"P2.5_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":128,"pixel_h":64,"pitch_mm":2.5},
+    {"code":"P2.5_OUTDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":128,"pixel_h":64,"pitch_mm":2.5},
+    {"code":"P2.5_INDOOR_CABINET_AR_PRO_SERIES_SIZE_320x480มม.","unit":"Cabinet","width_cm":32,"height_cm":48,"pixel_w":128,"pixel_h":192,"pitch_mm":2.5},
+    {"code":"P2.604_INDOOR_MODULE","unit":"Module","width_cm":25,"height_cm":25,"pixel_w":96,"pixel_h":96,"pitch_mm":2.604},
+    {"code":"P3.076_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":104,"pixel_h":52,"pitch_mm":3.076},
+    {"code":"P3.076_INDOOR_MODULE_HIGH","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":104,"pixel_h":52,"pitch_mm":3.076},
+    {"code":"P3_INDOOR_MODULE","unit":"Module","width_cm":19.2,"height_cm":19.2,"pixel_w":64,"pixel_h":64,"pitch_mm":3},
+    {"code":"P3.91_INDOOR_MODULE","unit":"Module","width_cm":25,"height_cm":25,"pixel_w":64,"pixel_h":64,"pitch_mm":3.91},
+    {"code":"P4_INDOOR_MODULE_NEW_SPEC","unit":"Module","width_cm":25.6,"height_cm":25.6,"pixel_w":64,"pixel_h":64,"pitch_mm":4},
+    {"code":"P4_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":80,"pixel_h":40,"pitch_mm":4},
+    {"code":"P4_OUTDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":80,"pixel_h":40,"pitch_mm":4},
+    {"code":"P8_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":32,"pixel_h":16,"pitch_mm":8},
+    {"code":"P10_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":32,"pixel_h":16,"pitch_mm":10},
+    {"code":"P2.6_INDOOR_ALUMINUM_CABINET_SIZE_500x500มม.","unit":"Cabinet","width_cm":50,"height_cm":50,"pixel_w":96,"pixel_h":96,"pitch_mm":2.6},
+    {"code":"P3.91_INDOOR_ALUMINUM_CABINET_SIZE_500x500มม.","unit":"Cabinet","width_cm":50,"height_cm":50,"pixel_w":64,"pixel_h":64,"pitch_mm":3.91},
+    {"code":"P3.91_OUTDOOR_ALUMINUM_CABINET_SIZE_500x500มม.","unit":"Cabinet","width_cm":50,"height_cm":50,"pixel_w":64,"pixel_h":64,"pitch_mm":3.91},
+    {"code":"P4.81_OUTDOOR_ALUMINUM_CABINET_SIZE_1000x500มม.","unit":"Cabinet","width_cm":100,"height_cm":50,"pixel_w":52,"pixel_h":52,"pitch_mm":4.81},
+    {"code":"P10_OUTDOOR_IRON_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":32,"pixel_h":16,"pitch_mm":10},
+    {"code":"P2.976_OUTDOOR_ALUMINUM_CABINET_SIZE_1000x500มม.","unit":"Cabinet","width_cm":100,"height_cm":50,"pixel_w":64,"pixel_h":64,"pitch_mm":3.91},
+    {"code":"P3.91_INDOOR_ALUMINUM_CABINET_SIZE_1000x500มม.","unit":"Cabinet","width_cm":100,"height_cm":50,"pixel_w":64,"pixel_h":64,"pitch_mm":3.91},
+    {"code":"P3.91_OUTDOOR_ALUMINUM_CABINET_SIZE_1000x500มม.","unit":"Cabinet","width_cm":100,"height_cm":50,"pixel_w":64,"pixel_h":64,"pitch_mm":3.91},
+    {"code":"P4.81_OUTDOOR_ALUMINUM_CABINET_CURVE_SIZE_500x500มม.","unit":"Cabinet","width_cm":50,"height_cm":50,"pixel_w":52,"pixel_h":52,"pitch_mm":4.81},
+    {"code":"P4.81_OUTDOOR_ALUMINUM_CABINET_SIZE_500x500มม.","unit":"Cabinet","width_cm":50,"height_cm":50,"pixel_w":52,"pixel_h":52,"pitch_mm":4.81},
+    {"code":"P2.5_Indoor_Cabinet_640x480","unit":"Cabinet","width_cm":64,"height_cm":48,"pixel_w":null,"pixel_h":null,"pitch_mm":2.5},
+    {"code":"P5_OUTDOOR_IRON_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":null,"pixel_h":null,"pitch_mm":5},
+    {"code":"P6_OUTDOOR_IRON_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":32,"pixel_h":32,"pitch_mm":6},
+    {"code":"P2_OUTDOOR_ALUMINUM_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":128,"pixel_h":64,"pitch_mm":2},
+    {"code":"P2.5_OUTDOOR_ALUMINUM_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":128,"pixel_h":64,"pitch_mm":2.5},
+    {"code":"P4_OUTDOOR_ALUMINUM_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":null,"pixel_h":null,"pitch_mm":5},
+    {"code":"P5_OUTDOOR_ALUMINUM_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":null,"pixel_h":null,"pitch_mm":5},
+    {"code":"P8_OUTDOOR_IRON_CABINET_SIZE_960x960มม.","unit":"Cabinet","width_cm":96,"height_cm":96,"pixel_w":40,"pixel_h":20,"pitch_mm":8},
+    {"code":"P1.538_INDOOR_SOFT_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":160,"pixel_h":80,"pitch_mm":1.538},
+    {"code":"P2_INDOOR_SOFT_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":160,"pixel_h":80,"pitch_mm":2},
+    {"code":"P1.86_INDOOR_SOFT_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":160,"pixel_h":80,"pitch_mm":1.86},
+    {"code":"P3.076_INDOOR_SOFT_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":192,"pixel_h":52,"pitch_mm":2},
+    {"code":"P5_INDOOR_MODULE","unit":"Module","width_cm":32,"height_cm":16,"pixel_w":64,"pixel_h":32,"pitch_mm":5}
+  ],
+  "spectProcessors": [
+    {"name":"LVP615","usage":"Real_time_display","max_width_px":3840,"max_height_px":1920,"total_pixels":2073600},
+    {"name":"LVP300","usage":"Real_time_display","max_width_px":1920,"max_height_px":1080,"total_pixels":1310720},
+    {"name":"TB2-4G","usage":"Digital_signage","max_width_px":1920,"max_height_px":1080,"total_pixels":650000},
+    {"name":"TB50","usage":"Digital_signage","max_width_px":4096,"max_height_px":4096,"total_pixels":1300000},
+    {"name":"TB60","usage":"Digital_signage","max_width_px":4096,"max_height_px":4096,"total_pixels":2300000},
+    {"name":"TB30","usage":"Digital_signage","max_width_px":4096,"max_height_px":4096,"total_pixels":1300000},
+    {"name":"TB40","usage":"Digital_signage","max_width_px":4096,"max_height_px":4096,"total_pixels":1300000},
+    {"name":"VX400","usage":"Real_time_display","max_width_px":10240,"max_height_px":8192,"total_pixels":2600000},
+    {"name":"VX600","usage":"Real_time_display","max_width_px":10240,"max_height_px":8192,"total_pixels":3900000},
+    {"name":"VX1000","usage":"Real_time_display","max_width_px":10240,"max_height_px":8192,"total_pixels":6500000},
+    {"name":"VX2000 Pro","usage":"Real_time_display","max_width_px":16384,"max_height_px":8192,"total_pixels":13000000},
+    {"name":"VX16s","usage":"Real_time_display","max_width_px":16384,"max_height_px":8192,"total_pixels":10400000},
+    {"name":"H2","usage":"Real_time_display","max_width_px":16384,"max_height_px":10240,"total_pixels":41600000},
+    {"name":"TU15 Pro","usage":"Digital_signage","max_width_px":4096,"max_height_px":1920,"total_pixels":2600000},
+    {"name":"TU20 Pro","usage":"Digital_signage","max_width_px":4096,"max_height_px":1920,"total_pixels":3900000},
+    {"name":"AMS-MVP300W","usage":"Real_time_display","max_width_px":1920,"max_height_px":1080,"total_pixels":2073600}
+  ],
+  "processorData": [
+    {"name":"LVP300","priceTHB":15000},{"name":"LVP615","priceTHB":25000},{"name":"VX1000","priceTHB":65000},{"name":"VX600","priceTHB":49500},{"name":"VX400","priceTHB":45000},{"name":"VX2000 Pro","priceTHB":120000},{"name":"TU15 Pro","priceTHB":30000},{"name":"TU20 Pro","priceTHB":45000},{"name":"TB1","priceTHB":15000},{"name":"TB2-4G","priceTHB":15000},{"name":"TB30","priceTHB":22000},{"name":"TB40","priceTHB":25000},{"name":"TB50","priceTHB":35000},{"name":"TB60","priceTHB":35000},{"name":"AMS-MVP300W","priceTHB":15000}
+  ],
+  "priceList": [
+    {"type":"P1.25 INDOOR ALUMINUM CABINET","sqm":83000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P1.25 INDOOR MODULE","sqm":55000,"singleSheet":3100,"singleCabinet":0},
+    {"type":"P1.25 INDOOR SOFT MODULE","sqm":65000,"singleSheet":3700,"singleCabinet":0},
+    {"type":"P1.538 INDOOR MODULE","sqm":36500,"singleSheet":2100,"singleCabinet":0},
+    {"type":"P1.538 INDOOR SOFT MODULE","sqm":43900,"singleSheet":2500,"singleCabinet":0},
+    {"type":"P1.86 INDOOR MODULE","sqm":29500,"singleSheet":1700,"singleCabinet":0},
+    {"type":"P1.86 INDOOR SOFT MODULE","sqm":33000,"singleSheet":1900,"singleCabinet":0},
+    {"type":"P1.86 INDOOR CABINET AR PRO SERIES SIZE 320x480มม.","sqm":30000,"singleSheet":1700,"singleCabinet":5500},
+    {"type":"P10 INDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":21000,"singleSheet":1200,"singleCabinet":0},
+    {"type":"P10 INDOOR IRON CABINET SIZE 960x960มม.","sqm":19000,"singleSheet":1100,"singleCabinet":0},
+    {"type":"P10 INDOOR MODULE","sqm":12000,"singleSheet":700,"singleCabinet":0},
+    {"type":"P10 OUTDOOR ALUMINUM CABINET","sqm":26000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P10 OUTDOOR IRON CABINET SIZE 960x960มม.","sqm":23000,"singleSheet":1200,"singleCabinet":0},
+    {"type":"P2 INDOOR ALUMINUM CABINET","sqm":46000,"singleSheet":2600,"singleCabinet":0},
+    {"type":"P2 INDOOR MODULE","sqm":26000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P2 INDOOR SOFT MODULE","sqm":31000,"singleSheet":1800,"singleCabinet":0},
+    {"type":"P2 OUTDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":64000,"singleSheet":2800,"singleCabinet":0},
+    {"type":"P2.5 INDOOR MODULE","sqm":22500,"singleSheet":1300,"singleCabinet":0},
+    {"type":"P2.5 INDOOR CABINET AR PRO SERIES SIZE 320x480มม.","sqm":26000,"singleSheet":1700,"singleCabinet":4500},
+    {"type":"P2.5 OUTDOOR MODULE","sqm":32000,"singleSheet":1800,"singleCabinet":0},
+    {"type":"P2.5 INDOOR SOFT MODULE","sqm":27500,"singleSheet":1600,"singleCabinet":0},
+    {"type":"P2.5 OUTDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":38000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.6 INDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":31000,"singleSheet":2000,"singleCabinet":7800},
+    {"type":"P2.604 INDOOR ALUMINUM CABINET SIZE 500x1000มม.","sqm":30000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.604 INDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":33900,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.604 INDOOR MODULE","sqm":33000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.604 INDOOR MODULE","sqm":33000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.604 OUTDOOR ALUMINUM CABINET SIZE 1000x1000มม.","sqm":43500,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.604 OUTDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":46500,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.976 INDOOR ALUMINUM CABINET SIZE 1000x500มม.","sqm":28900,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.976 INDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":32000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.976 INDOOR MODULE","sqm":29500,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.976 INDOOR MODULE","sqm":37250,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.976 OUTDOOR ALUMINUM CABINET SIZE 1000x500มม.","sqm":37500,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P2.976 OUTDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":41000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P3 INDOOR MODULE","sqm":19500,"singleSheet":1000,"singleCabinet":0},
+    {"type":"P3 OUTDOOR MODULE","sqm":22000,"singleSheet":1000,"singleCabinet":0},
+    {"type":"P3.076 INDOOR MODULE","sqm":18500,"singleSheet":1100,"singleCabinet":0},
+    {"type":"P3.076 INDOOR MODULE HIGH","sqm":21000,"singleSheet":1300,"singleCabinet":0},
+    {"type":"P3.076 INDOOR SOFT MODULE","sqm":24000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P3.076 OUTDOOR MODULE","sqm":21000,"singleSheet":1200,"singleCabinet":0},
+    {"type":"P3.91 INDOOR ALUMINUM CABINET SIZE 1000x500มม.","sqm":27000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P3.91 INDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":29000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P3.91 INDOOR MODULE","sqm":17500,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P3.91 INDOOR STEEL CABINET SIZE 500*500 มม.","sqm":28000,"singleSheet":1800,"singleCabinet":0},
+    {"type":"P3.91 OUTDOOR ALUMINUM CABINET SIZE 1000x500มม.","sqm":29900,"singleSheet":2600,"singleCabinet":15000},
+    {"type":"P3.91 OUTDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":33000,"singleSheet":2600,"singleCabinet":8600},
+    {"type":"P4 INDOOR MODULE","sqm":16000,"singleSheet":900,"singleCabinet":0},
+    {"type":"P4 INDOOR MODULE ALUMINUM CABINET","sqm":26000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P4 INDOOR MODULE NEW SPEC","sqm":14500,"singleSheet":1000,"singleCabinet":0},
+    {"type":"P4 INDOOR MODULE STEEL CABINET","sqm":22000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P4 INDOOR SOFT MODULE","sqm":22500,"singleSheet":1250,"singleCabinet":0},
+    {"type":"P4 OUTDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":29000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P4 OUTDOOR MODULE","sqm":24000,"singleSheet":1400,"singleCabinet":0},
+    {"type":"P4 OUTDOOR STEEL CABINET","sqm":27000,"singleSheet":2000,"singleCabinet":0},
+    {"type":"P4.81 OUTDOOR ALUMINUM CABINET SIZE 1000x500มม.","sqm":28000,"singleSheet":2500,"singleCabinet":14500},
+    {"type":"P4.81 OUTDOOR ALUMINUM CABINET CURVE SIZE 500x500มม.","sqm":33000,"singleSheet":3000,"singleCabinet":8600},
+    {"type":"P4.81 OUTDOOR ALUMINUM CABINET SIZE 500x500มม.","sqm":32000,"singleSheet":3000,"singleCabinet":8500},
+    {"type":"P5 INDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":22000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P5 INDOOR MODULE","sqm":15000,"singleSheet":1000,"singleCabinet":0},
+    {"type":"P5 INDOOR MODULE STEEL CABINET","sqm":20000,"singleSheet":1300,"singleCabinet":0},
+    {"type":"P5 OUTDOOR IRON CABINET SIZE 960x960มม.","sqm":27000,"singleSheet":1700,"singleCabinet":0},
+    {"type":"P5 OUTDOOR MODULE","sqm":20000,"singleSheet":1200,"singleCabinet":0},
+    {"type":"P5 OUTDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":28000,"singleSheet":1800,"singleCabinet":0},
+    {"type":"P6 INDOOR MODULE","sqm":14000,"singleSheet":900,"singleCabinet":0},
+    {"type":"P6 INDOOR MODULE ALUMINUM CABINET","sqm":24000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P6 INDOOR MODULE STEEL CABINET","sqm":21000,"singleSheet":1200,"singleCabinet":0},
+    {"type":"P6 OUTDOOR MODULE","sqm":19000,"singleSheet":1200,"singleCabinet":0},
+    {"type":"P6 OUTDOOR OUTDOOR ALUMINUM CABINET SIZE 1000x500 มม.","sqm":29000,"singleSheet":1800,"singleCabinet":0},
+    {"type":"P6 OUTDOOR IRON CABINET SIZE 960x960มม.","sqm":26000,"singleSheet":1700,"singleCabinet":0},
+    {"type":"P8 OUTDOOR ALUMINUM CABINET SIZE 960x960มม.","sqm":28000,"singleSheet":1500,"singleCabinet":0},
+    {"type":"P8 OUTDOOR IRON CABINET SIZE 960x960มม.","sqm":25000,"singleSheet":null,"singleCabinet":0}
+  ],
+  "pricingData": {
+    "vat": 0.07,
+    "indoor": {
+      "install": [ {"lte":12, "flat":12000}, {"lte":17, "perSqm":1000}, {"gt":18, "perSqm":800} ],
+      "structure": [ {"lteArea":4, "perSqm":3000}, {"lteArea":17, "perSqm":1500}, {"gtArea":17, "perSqm":1000} ],
+      "wiring": { "lteArea":18, "price":3500, "else":5000 },
+      "lan": { "lteArea":18, "price":2500, "else":4000 }
+    },
+    "outdoor": {
+      "install": [ {"lte":12, "flat":15000}, {"lte":18, "perSqm":1200}, {"gt":18, "perSqm":1000} ],
+      "structure": [ {"lteArea":4, "perSqm":3500}, {"lteArea":17, "perSqm":3000}, {"gtArea":17, "perSqm":2000} ],
+      "wiring": { "lteArea":18, "price":3500, "else":5000 },
+      "lan": { "lteArea":18, "price":2500, "else":4000 }
+    }
+  }
+}</script>
+
+<script>
+// ===== DB build =====
+function normalizeSpaces(s){ return (s||'').replace(/_/g,' ').replace(/\s+/g,' ').trim(); }
+const RAW = JSON.parse(document.getElementById('excel-raw').textContent||'{}');
+function deriveEnv(code){ return /OUTDOOR/i.test(code)? 'OUTDOOR' : 'INDOOR'; }
+function buildDB(raw){
+  const modulesDetailed=(raw.spectModules||[]).map(m=>{
+    const obj={ code:m.code, unitType:m.unit, env: deriveEnv(m.code) };
+    if(m.width_cm!=null && m.height_cm!=null) obj.sizeCm={w:+m.width_cm, h:+m.height_cm};
+    if(m.pixel_w!=null && m.pixel_h!=null) obj.resolution={w:+m.pixel_w, h:+m.pixel_h};
+    if(!obj.pitchMm && obj.sizeCm && obj.resolution && obj.resolution.w>0){ obj.pitchMm=(obj.sizeCm.w*10)/obj.resolution.w; }
+    if(m.pitch_mm!=null) obj.pitchMm = m.pitch_mm;
+    return obj;
+  });
+  const priceIndex = Object.fromEntries((raw.processorData||[]).map(p=>[p.name, p.priceTHB]));
+  const processors=(raw.spectProcessors||[]).map(p=>({
+    name:p.name, usage:p.usage, maxWidthPx:p.max_width_px, maxHeightPx:p.max_height_px,
+    totalPixels:p.total_pixels, priceTHB: priceIndex[p.name]||0
+  }));
+  return { modulesDetailed, processors, priceList:(raw.priceList||[]), pricingData:(raw.pricingData||{}) };
+}
+const DB = buildDB(RAW);
+
+// ===== UI refs =====
+const moduleSel=document.getElementById('moduleSel');
+const brandSel=document.getElementById('brandSel');
+const siteBadge=document.getElementById('siteBadge');
+const pitchBadge=document.getElementById('pitchBadge');
+const unitKindBadge=document.getElementById('unitKindBadge');
+const wantWm=document.getElementById('wantWm');
+const wantHm=document.getElementById('wantHm');
+const bnEl=document.getElementById('bn');
+const hnEl=document.getElementById('hn');
+const previewScaleEl=document.getElementById('previewScale'), exportScaleEl=document.getElementById('exportScale');
+const extraUnitsEl=document.getElementById('extraUnits');
+const manualWcm=document.getElementById('manualWcm'), manualHcm=document.getElementById('manualHcm');
+const manualPxW=document.getElementById('manualPxW'), manualPxH=document.getElementById('manualPxH');
+const incompleteBox=document.getElementById('incompleteBox'); const manualBox=document.getElementById('manualBox');
+const btnAutosnap=document.getElementById('btnAutosnap');
+const btnRender=document.getElementById('btnRender'); const btnDownload=document.getElementById('btnDownload');
+const btnCalc=document.getElementById('btnCalc'); const btnSaveQuote=document.getElementById('btnSaveQuote');
+const btnExportCSV=document.getElementById('btnExportCSV'); const metaEl=document.getElementById('meta'); const quoteTextEl=document.getElementById('quoteText');
+const canvas=document.getElementById('preview'); const ctx=canvas.getContext('2d');
+const realSizeEl=document.getElementById('realSize'); const shapeMetaEl=document.getElementById('shapeMeta');
+let quotationHistory = JSON.parse(localStorage.getItem('quotationHistory')||'[]');
+
+const DETAIL_BY_CODE = Object.fromEntries((DB.modulesDetailed||[]).map(m=>[m.code, m]));
+Object.keys(DETAIL_BY_CODE).forEach(code=>{ const d=DETAIL_BY_CODE[code]; const opt=document.createElement('option'); opt.value=code; const incomplete=!(d && d.sizeCm && d.resolution); opt.textContent=incomplete? `${code} (ข้อมูลไม่ครบ)`: code; moduleSel.appendChild(opt); });
+if(moduleSel.options.length>0) moduleSel.selectedIndex=0;
+
+// ===== Helpers =====
+function isComplete(d){ return d && d.sizeCm && d.resolution && d.sizeCm.w && d.sizeCm.h && d.resolution.w && d.resolution.h; }
+function buildModuleObject(code){ const d=DETAIL_BY_CODE[code]; if(isComplete(d)) return d; const w=parseFloat(manualWcm.value), h=parseFloat(manualHcm.value), pw=parseInt(manualPxW.value||'0',10), ph=parseInt(manualPxH.value||'0',10); if(w>0&&h>0&&pw>0&&ph>0) return {code, unitType:'Module', env:deriveEnv(code), sizeCm:{w,h}, resolution:{w:pw, h:ph}, pitchMm:(w*10)/pw}; return null; }
+function updateCompletenessUI(){ const code=moduleSel.value; const d=DETAIL_BY_CODE[code]; const ok=isComplete(d); incompleteBox.style.display=ok?'none':'block'; manualBox.style.display=ok?'none':'grid'; const ready= ok || buildModuleObject(code)!==null; btnRender.disabled=!ready; btnDownload.disabled=!ready; btnCalc.disabled=!ready; btnSaveQuote.disabled=!ready; const m=currentModule(); if(m){ siteBadge.textContent=m.env; pitchBadge.textContent=(m.pitchMm? m.pitchMm.toFixed(2):'—')+' mm'; unitKindBadge.textContent= (/cabinet/i.test(m.unitType||''))? 'Cabinet' : 'Sheet'; } metaEl.textContent = ready? '' : 'รุ่นนี้ยังมีบางฟิลด์ว่าง — กรอก manual เพื่อใช้งาน'; }
+function currentModule(){ const code=moduleSel.value; let m=buildModuleObject(code); if(!m) m=DETAIL_BY_CODE[code]; return m; }
+function ceilDiv(a,b){ return Math.ceil(a/b); }
+
+// ===== Autosnap bn/hn from desired size =====
+function autosnap(){ const m=currentModule(); if(!m) return; const unitWm=(m.sizeCm.w/100), unitHm=(m.sizeCm.h/100); const wantW=parseFloat(wantWm.value||'0'); const wantH=parseFloat(wantHm.value||'0'); const bn=Math.max(1, ceilDiv(wantW, unitWm)); const hn=Math.max(1, ceilDiv(wantH, unitHm)); bnEl.value=bn; hnEl.value=hn; render(); updateRealMeta(); }
+function updateRealMeta(){ const m=currentModule(); if(!m) return; const bn=+bnEl.value||1, hn=+hnEl.value||1; const w=(m.sizeCm.w/100)*bn; const h=(m.sizeCm.h/100)*hn; realSizeEl.textContent=`${w.toFixed(3)} m × ${h.toFixed(3)} m`; const totalShapes=bn*hn; const pat=pickPattern(m.sizeCm.h); shapeMetaEl.textContent=`${totalShapes} แผ่น · groupSize=${pat.groupSize} → บล็อก 1 ตร.ม. = ${Math.floor(totalShapes/pat.groupSize)} · เหลือ ${totalShapes%pat.groupSize}`; }
+
+// ===== Drawing =====
+const BRANDS={ super_led_display:{colorA:'#ff0000', colorB:'#ffffff'}, highlight_led:{colorA:'#004A95', colorB:'#FE9829'}, boss_led:{colorA:'#ff0000', colorB:'#00ff00'} };
+function computeCounts(mod, bn, hn){ return {widthCount:bn, heightCount:hn, unitType:/cabinet/i.test(mod.unitType||'')?'Cabinet':'Sheet'}; }
+function pickPattern(unitHcm){ const eq=(a,b)=>Math.abs(a-b)<1e-6; if(eq(unitHcm,16.0)) return {groupSize:18,colorChangeInterval:2,sideShapes:3,downShapes:6}; if(eq(unitHcm,25.6)||eq(unitHcm,25.0)) return {groupSize:16,colorChangeInterval:2,sideShapes:4,downShapes:4}; if(eq(unitHcm,19.2)) return {groupSize:25,colorChangeInterval:2,sideShapes:5,downShapes:5}; if(eq(unitHcm,48.0)) return {groupSize:6,colorChangeInterval:2,sideShapes:3,downShapes:2}; if(eq(unitHcm,50.0)) return {groupSize:4,colorChangeInterval:2,sideShapes:2,downShapes:2}; if(eq(unitHcm,96.0)) return {groupSize:1,colorChangeInterval:2,sideShapes:1,downShapes:1}; if(eq(unitHcm,100.0)) return {groupSize:2,colorChangeInterval:2,sideShapes:2,downShapes:1}; return {groupSize:1,colorChangeInterval:2,sideShapes:1,downShapes:1}; }
+function drawGrid(canvas, ctx, mod, counts, brand, pxPerCm){
+  const unit={ wcm:mod.sizeCm.w, hcm:mod.sizeCm.h };
+  const cols=counts.widthCount, rows=counts.heightCount;
+  const W=Math.max(1,Math.floor(unit.wcm*cols*pxPerCm));
+  const H=Math.max(1,Math.floor(unit.hcm*rows*pxPerCm));
+  canvas.width=W; canvas.height=H;
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+  const pat=pickPattern(unit.hcm); const cw=unit.wcm*pxPerCm, ch=unit.hcm*pxPerCm;
+  for(let i=0;i<rows;i++) for(let j=0;j<cols;j++){
+    const x=Math.round(j*cw), y=Math.round(i*ch);
+    ctx.fillStyle='#f1f5f9'; ctx.fillRect(x,y,cw,ch);
+    ctx.fillStyle='#ffffff'; ctx.fillRect(x+cw*.06,y+ch*.06,cw*.88,ch*.88);
+    const chooseA=(((Math.floor(i/(pat.downShapes||1))+Math.floor(j/(pat.sideShapes||1)))% (pat.colorChangeInterval||2))===0);
+    ctx.globalAlpha=0.25; const palette=BRANDS[brand]; ctx.fillStyle=chooseA? palette.colorA: palette.colorB; ctx.fillRect(x,y,cw,ch); ctx.globalAlpha=1;
+    ctx.strokeStyle='#e5e7eb'; ctx.lineWidth=Math.max(1,Math.floor(pxPerCm*.06)); ctx.strokeRect(x+.5,y+.5,cw-1,ch-1);
+  }
+  ctx.fillStyle='#0f172a'; ctx.font=Math.max(12,Math.floor(pxPerCm*1.6))+'px ui-sans-serif'; ctx.textAlign='center';
+  ctx.fillText((unit.wcm*cols/100).toFixed(2)+' m', W/2, Math.max(14,pxPerCm*1.8));
+  ctx.save(); ctx.translate(Math.max(14,pxPerCm*1.8), H/2); ctx.rotate(-Math.PI/2); ctx.fillText((unit.hcm*rows/100).toFixed(2)+' m',0,0); ctx.restore();
+}
+function screenPixels(mod, counts){ const pw=(mod.resolution.w)*counts.widthCount; const ph=(mod.resolution.h)*counts.heightCount; return {pw,ph,total:pw*ph}; }
+
+// ===== Processor matching (VBA parity) =====
+function bestProcessorByScore(mod, counts, usage){
+  const {pw, ph, total} = screenPixels(mod, counts);
+  const list = DB.processors || [];
+  const W_AREA=0.4, W_PIXEL=0.6;
+  let best=null, bestScore=Infinity;
+  for(const p of list){
+    if (usage && p.usage && p.usage.toLowerCase()!==usage.toLowerCase()) continue;
+    const mw=p.maxWidthPx||0, mh=p.maxHeightPx||0; const cap=p.totalPixels||(mw*mh);
+    if(!mw||!mh||!cap) continue;
+    const fitNormal=(pw<=mw && ph<=mh), fitRotated=(ph<=mw && pw<=mh);
+    if(!(fitNormal||fitRotated)) continue; if(total>cap) continue;
+    const areaDiff=((mw*mh)-total)/total; const pixelDiff=(cap-total)/total;
+    const score=W_AREA*areaDiff + W_PIXEL*pixelDiff; if(score<bestScore){ best=p; bestScore=score; }
+  }
+  return best;
+}
+
+function fmt(n){ return Number(n||0).toLocaleString(undefined,{maximumFractionDigits:2}); }
+
+function render(){ const mod=currentModule(); if(!mod) return; const bn=Math.max(1,parseInt(bnEl.value||'1',10)); const hn=Math.max(1,parseInt(hnEl.value||'1',10)); const counts=computeCounts(mod,bn,hn); drawGrid(canvas, ctx, mod, counts, brandSel.value, Math.max(1, parseFloat(previewScaleEl.value))); const pitch=(mod.sizeCm.w*10)/mod.resolution.w; metaEl.textContent = `Unit ${mod.sizeCm.w}×${mod.sizeCm.h} cm · Grid ${counts.widthCount}×${counts.heightCount} · Pitch ≈ ${pitch.toFixed(2)} mm`; updateRealMeta(); }
+
+function downloadPNG(){ const mod=currentModule(); if(!mod) return; const bn=Math.max(1,parseInt(bnEl.value||'1',10)); const hn=Math.max(1,parseInt(hnEl.value||'1',10)); const counts=computeCounts(mod,bn,hn); const scale=Math.max(1, parseFloat(exportScaleEl.value||'8')); const unit=mod.sizeCm; const cols=counts.widthCount, rows=counts.heightCount; const W=Math.max(1, Math.floor(unit.w*cols*scale)); const H=Math.max(1, Math.floor(unit.h*rows*scale)); const oc=document.createElement('canvas'); oc.width=W; oc.height=H; drawGrid(oc, oc.getContext('2d'), mod, counts, brandSel.value, scale); oc.toBlob((blob)=>{ if(!blob){ alert('สร้าง PNG ไม่สำเร็จ'); return; } const url=URL.createObjectURL(blob); const name=(moduleSel.value||'screen')+'.png'; const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(url); a.remove();}, 600); }, 'image/png'); }
+
+// ===== Pricing =====
+function normalizeTypeName(code){ return normalizeSpaces(code).toUpperCase(); }
+function findPriceRow(code){ const target = normalizeTypeName(code); let row=(DB.priceList||[]).find(r=>normalizeSpaces(r.type).toUpperCase()===target); if(row) return row; row=(DB.priceList||[]).find(r=> target.includes(normalizeSpaces(r.type).toUpperCase()) ); return row||null; }
+function tierInstall(area, cfg){ const a=Math.max(1, area); for(const t of (cfg.install||[])){ if(t.lte!=null && a<=t.lte){ return t.flat? t.flat : (t.perSqm||0)*a; } } const last=(cfg.install||[]).slice(-1)[0]||{}; return last.perSqm? last.perSqm*a : (last.flat||0); }
+function tierStructure(area, cfg){ const a=area; for(const t of (cfg.structure||[])){ if(t.lteArea!=null && a<=t.lteArea) return (t.perSqm||0)*a; } const last=(cfg.structure||[]).slice(-1)[0]||{}; if(last.gtArea!=null && a>last.gtArea) return (last.perSqm||0)*a; return 0; }
+function auxFee(area, obj){ return area<=obj.lteArea ? obj.price : obj.else; }
+
+function calcAndShow(){
+  const mod=currentModule(); if(!mod){ alert('เลือกสเปคก่อน'); return; }
+  const bn=Math.max(1,parseInt(bnEl.value||'1',10)); const hn=Math.max(1,parseInt(hnEl.value||'1',10));
+  const counts=computeCounts(mod,bn,hn);
+  const W_real=(mod.sizeCm.w/100)*bn; const H_real=(mod.sizeCm.h/100)*hn; const area=W_real*H_real;
+
+  const priceRow = findPriceRow(moduleSel.value.replace(/_/g,' ')); if(!priceRow){ alert('ไม่พบราคาใน PriceList สำหรับรุ่นนี้'); return; }
+  const unitPrice = priceRow.sqm||0; const singleSheet = priceRow.singleSheet||0; const singleCab = priceRow.singleCabinet||0; const isCabinet=/cabinet/i.test(mod.unitType||'');
+
+  const totalShapes=bn*hn; const pat=pickPattern(mod.sizeCm.h); const groupSize=pat.groupSize||1;
+  const sqmBlocks=Math.floor(totalShapes/groupSize); const usedShapes=sqmBlocks*groupSize; const remainingShapes=totalShapes-usedShapes;
+
+  let price_sqm_part = sqmBlocks * unitPrice; // ราคาเป็นบล็อก 1 ตร.ม.
+  let price_leftover_part = remainingShapes * (isCabinet? singleCab : singleSheet); // ส่วนเกินคิดเป็นแผ่น
+
+  if(sqmBlocks===0){ price_sqm_part = 0; price_leftover_part = totalShapes * (isCabinet? singleCab : singleSheet); }
+
+  const totalLedPrice = price_sqm_part + price_leftover_part;
+
+  const extraUnits = Math.max(0, parseInt(extraUnitsEl.value || '0', 10));
+  const extraUnitPrice = extraUnits * (isCabinet? singleCab : singleSheet);
+
+  const usageGuess = /Real_time_display/i.test(moduleSel.value)? 'Real_time_display' : null; 
+  const matched = bestProcessorByScore(mod, counts, usageGuess);
+  const procPrice = matched? (matched.priceTHB||0):0;
+
+  const site=mod.env==='OUTDOOR' ? 'outdoor' : 'indoor'; const cfg=(DB.pricingData||{})[site]||{};
+  const installPrice=tierInstall(area,cfg); const structurePrice=tierStructure(area,cfg);
+  const wiringPrice=cfg.wiring? auxFee(area,cfg.wiring):0; const lanPrice=cfg.lan? auxFee(area,cfg.lan):0;
+  const serviceTotal=installPrice+structurePrice+wiringPrice+lanPrice;
+
+  const subtotal = totalLedPrice + extraUnitPrice + procPrice + serviceTotal;
+  const vatRate=(DB.pricingData?.vat)||0.07; const vat=subtotal*vatRate; const grand=subtotal+vat;
+  const dep=grand*0.7, del=grand*0.2, fin=grand*0.1;
+
+  const pxW=mod.resolution? mod.resolution.w*bn : 0; const pxH=mod.resolution? mod.resolution.h*hn : 0; const pitch=(mod.sizeCm.w*10)/(mod.resolution?.w||1);
+
+  const lines=[];
+  lines.push(`รุ่น: ${moduleSel.value.replace(/_/g,' ')}  ·  Site: ${mod.env}  ·  Unit: ${isCabinet?'Cabinet':'Sheet'}`);
+  lines.push(`ขนาดจริงหลัง snap: กว้าง ${fmt(W_real)} m × สูง ${fmt(H_real)} m (พื้นที่ ${fmt(area)} sqm)`);
+  lines.push(`Pitch ≈ ${pitch.toFixed(2)} mm · ความละเอียดรวม: ${pxW} × ${pxH} px`);
+  lines.push('— การนับแผ่น —');
+  lines.push(`รวมทั้งหมด ${totalShapes} แผ่น · groupSize=${groupSize} ⇒ บล็อก 1 ตร.ม. ${sqmBlocks} บล็อก · ส่วนเกิน ${remainingShapes} แผ่น`);
+  lines.push('— ราคา —');
+  lines.push(`LED (บล็อก 1 ตร.ม.): ${sqmBlocks} × ${fmt(unitPrice)} = ${fmt(price_sqm_part)} THB`);
+  lines.push(`LED (ส่วนเกินคิดเป็นแผ่น): ${remainingShapes||totalShapes} × ${fmt(isCabinet?singleCab:singleSheet)} = ${fmt(remainingShapes?price_leftover_part:(totalShapes*(isCabinet?singleCab:singleSheet)))} THB`);
+  if(extraUnits>0) lines.push(`Extra ${isCabinet?'Cabinet':'Sheet'}: ${extraUnits} × ${fmt(isCabinet?singleCab:singleSheet)} = ${fmt(extraUnitPrice)} THB`);
+  lines.push(`Processor: ${matched?.name||'-'} ราคา: ${fmt(procPrice)} THB`);
+  lines.push(`ติดตั้ง: ${fmt(installPrice)} / โครงสร้าง: ${fmt(structurePrice)} / เดินสาย: ${fmt(wiringPrice)} / LAN: ${fmt(lanPrice)}`);
+  lines.push(`รวมก่อน VAT: ${fmt(subtotal)} THB`);
+  lines.push(`VAT ${Math.round(vatRate*100)}%: ${fmt(vat)} THB`);
+  lines.push(`รวมสุทธิ: ${fmt(grand)} THB`);
+  lines.push(`มัดจำ 70%: ${fmt(dep)} / ส่งมอบ 20%: ${fmt(del)} / งวดสุดท้าย 10%: ${fmt(fin)}`);
+  quoteTextEl.textContent = lines.join('\n');
+}
+
+// ===== History (local only) =====
+function saveQuotation(){ const now=new Date(); const today=now.toISOString().slice(0,10).replace(/-/g,''); const quoNo=`QUO-${today}-${String((JSON.parse(localStorage.getItem('quotationHistory')||'[]').filter(q=>q.date===today).length+1)).padStart(3,'0')}`; const name=prompt('ชื่อลูกค้า?','N/A')||'N/A'; const phone=prompt('เบอร์โทร?','N/A')||'N/A'; const text=quoteTextEl.textContent||''; const rec={no:quoNo,date:today,time:now.toTimeString().slice(0,8),customer:name,phone,model:moduleSel.value,summary:text}; quotationHistory.push(rec); localStorage.setItem('quotationHistory', JSON.stringify(quotationHistory)); alert('บันทึกแล้ว: '+quoNo); }
+function exportCSV(){ const rows=[["QuotationNo","Date","Time","Customer","Phone","Model","Summary"]].concat(quotationHistory.map(r=>[r.no,r.date,r.time,r.customer,r.phone,r.model,(r.summary||'').replace(/\n/g,' | ')])); const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='QuotationHistory.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(url); a.remove();},600); }
+
+// ===== Wire up =====
+function onModuleChange(){ updateCompletenessUI(); autosnap(); }
+moduleSel.addEventListener('change', onModuleChange);
+[manualWcm,manualHcm,manualPxW,manualPxH].forEach(el=> el.addEventListener('input', ()=>{ updateCompletenessUI(); autosnap(); }));
+[wantWm, wantHm].forEach(el=> el.addEventListener('input', autosnap));
+btnAutosnap.addEventListener('click', autosnap);
+btnRender.addEventListener('click', render);
+btnDownload.addEventListener('click', downloadPNG);
+btnCalc.addEventListener('click', ()=>{ calcAndShow(); btnSaveQuote.disabled=false; });
+btnSaveQuote.addEventListener('click', saveQuotation);
+btnExportCSV.addEventListener('click', exportCSV);
+
+// Init
+updateCompletenessUI();
+autosnap();
+</script>
+</body>
+</html>
